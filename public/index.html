@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TikPrint Live — Impresión Automática para TikTok Live</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">TP</div>
+          <div>
+            <div class="brand-title">TikPrint Live</div>
+            <div class="brand-sub" id="storeNameBadge">MI TIENDA LIVE</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <form id="tiktokConnectForm" class="live-bar">
+          <div class="input-prefix-wrap">
+            <span class="input-prefix">@</span>
+            <input
+              type="text"
+              id="tiktokUsernameInput"
+              placeholder="tu_usuario_tiktok"
+              autocomplete="off"
+              aria-label="Usuario de TikTok"
+            />
+          </div>
+          <button type="submit" id="connectBtn" class="btn btn-primary">Conectar Directo</button>
+          <button type="button" id="disconnectBtn" class="btn btn-danger hidden">Desconectar</button>
+        </form>
+        <div class="status-pill status-disconnected" id="tiktokStatusPill">
+          <span class="dot"></span>
+          <span id="tiktokStatusText">Desconectado</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" id="autoPrintToggle" class="auto-pill active" title="Activar o pausar la impresión automática">
+          <span class="auto-dot"></span>
+          <span id="autoPrintLabel">Auto-Impresión: ACTIVA</span>
+        </button>
+        <button type="button" id="printerQuickBtn" class="printer-chip" title="Ir a configuración de impresora">
+          <span id="printerQuickText">Simulación · 80mm</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="live" role="tab">Panel del Directo</button>
+      <button class="nav-tab" data-tab="products" role="tab">
+        Códigos Imprimibles <span class="tab-badge" id="activeProductsBadge">0</span>
+      </button>
+      <button class="nav-tab" data-tab="orders" role="tab">
+        Historial de Tickets <span class="tab-badge" id="ordersCountBadge">0</span>
+      </button>
+      <button class="nav-tab" data-tab="settings" role="tab">Impresora y Ajustes</button>
+    </nav>
+
+    <!-- Error Banner for TikTok -->
+    <div id="tiktokErrorBanner" class="alert-banner hidden"></div>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- TAB 1: LIVE PANEL -->
+      <section id="tab-live" class="tab-panel active">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Tickets en este directo</div>
+            <div class="kpi-value" id="kpiOrders">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Códigos activos para imprimir</div>
+            <div class="kpi-value" id="kpiActiveProducts">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Espectadores en directo</div>
+            <div class="kpi-value" id="kpiViewers">0</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Último código detectado</div>
+            <div class="kpi-value kpi-code" id="kpiLastCode">—</div>
+          </div>
+        </div>
+
+        <div class="live-grid">
+          <!-- Chat + Simulator -->
+          <div class="card live-chat-card">
+            <div class="card-header">
+              <div>
+                <h2>Comentarios del Directo</h2>
+                <p class="card-hint">Cuando un comentario coincida con un código activo, se imprimirá al instante.</p>
+              </div>
+              <button type="button" id="clearFeedBtn" class="btn btn-ghost btn-sm">Limpiar chat</button>
+            </div>
+
+            <!-- Built-in comment simulator -->
+            <form id="simForm" class="sim-bar">
+              <div class="sim-tag">PRUEBA RÁPIDA</div>
+              <input type="text" id="simUser" placeholder="@usuario" value="laura_shop" class="sim-user" />
+              <input type="text" id="simComment" placeholder='Prueba un comentario, ej: "zapato negro 39"' class="sim-msg" />
+              <button type="submit" class="btn btn-accent btn-sm">Simular comentario</button>
+            </form>
+
+            <div id="commentFeed" class="comment-feed">
+              <div class="empty-state">
+                Conecta tu cuenta de TikTok en la barra superior o usa la barra de <strong>Prueba rápida</strong> para simular un comentario como <code>zapato negro 39</code>.
+              </div>
+            </div>
+          </div>
+
+          <!-- Thermal Ticket Preview -->
+          <div class="card ticket-preview-card">
+            <div class="card-header">
+              <div>
+                <h2>Último Ticket Térmico</h2>
+                <p class="card-hint" id="previewWidthLabel">Formato 80mm · Texto + Código de barras</p>
+              </div>
+              <div class="header-actions">
+                <button type="button" id="testPrintFromLiveBtn" class="btn btn-ghost btn-sm">Ticket de prueba</button>
+                <button type="button" id="reprintLastBtn" class="btn btn-secondary btn-sm hidden">Reimprimir</button>
+              </div>
+            </div>
+
+            <div class="paper-stage">
+              <div id="ticketPaper" class="ticket-paper paper-80">
+                <div class="ticket-empty">
+                  Aquí verás exactamente el ticket con su código de barras cada vez que alguien comente un producto válido.
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: PRODUCTS / PRINTABLE CODES -->
+      <section id="tab-products" class="tab-panel">
+        <div class="card">
+          <div class="card-header wrap-header">
+            <div>
+              <h2>Códigos que se pueden imprimir</h2>
+              <p class="card-hint">Activa o desactiva cada código con su interruptor. Solo los códigos <strong>activos</strong> se imprimirán durante el directo.</p>
+            </div>
+            <div class="header-actions">
+              <button type="button" id="newProductBtn" class="btn btn-primary">+ Nuevo código</button>
+              <button type="button" id="bulkVariantsBtn" class="btn btn-accent">+ Varias tallas</button>
+              <button type="button" id="importCsvBtn" class="btn btn-secondary">Importar CSV</button>
+              <a href="/api/products/export-csv" class="btn btn-ghost">Exportar CSV</a>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <input type="search" id="productSearch" placeholder="Buscar por código, producto o palabra clave..." class="search-input" />
+            <div class="filter-pills">
+              <button type="button" class="filter-pill active" data-filter="all">Todos</button>
+              <button type="button" class="filter-pill" data-filter="enabled">Solo activos</button>
+              <button type="button" class="filter-pill" data-filter="disabled">Desactivados</button>
+            </div>
+            <div class="toolbar-right">
+              <button type="button" id="enableAllBtn" class="btn btn-ghost btn-sm">Activar todos</button>
+              <button type="button" id="disableAllBtn" class="btn btn-ghost btn-sm">Desactivar todos</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Imprimir</th>
+                  <th>Código (Barras)</th>
+                  <th>Producto / Talla</th>
+                  <th>Palabras clave en comentarios</th>
+                  <th>Stock</th>
+                  <th class="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="productsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: ORDER HISTORY -->
+      <section id="tab-orders" class="tab-panel">
+        <div class="card">
+          <div class="card-header wrap-header">
+            <div>
+              <h2>Historial de Tickets Impresos</h2>
+              <p class="card-hint">Consulta todos los pedidos capturados en el directo, reimprime al instante o exporta a Excel/CSV.</p>
+            </div>
+            <div class="header-actions">
+              <a href="/api/orders/export-csv" class="btn btn-secondary">Exportar Excel (CSV)</a>
+              <button type="button" id="clearOrdersBtn" class="btn btn-danger btn-sm">Limpiar historial</button>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <input type="search" id="orderSearch" placeholder="Buscar por @usuario, código o comentario..." class="search-input" />
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Hora</th>
+                  <th>Usuario TikTok</th>
+                  <th>Código</th>
+                  <th>Producto</th>
+                  <th>Comentario</th>
+                  <th>Estado</th>
+                  <th class="text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="ordersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: PRINTER & SETTINGS -->
+      <section id="tab-settings" class="tab-panel">
+        <form id="settingsForm" class="settings-grid">
+          <!-- Printer Card -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Impresora Térmica de Tickets</h2>
+                <p class="card-hint">Elige tu impresora térmica de 58mm u 80mm y haz una prueba antes de empezar el directo.</p>
+              </div>
+              <button type="button" id="testPrintBtn" class="btn btn-accent btn-sm">Imprimir ticket de prueba</button>
+            </div>
+
+            <div class="form-group">
+              <label>Modo de impresión</label>
+              <div class="mode-grid" id="printerModeGrid">
+                <label class="mode-card">
+                  <input type="radio" name="printerMode" value="windows-raw" />
+                  <div class="mode-title">Térmica Windows (ESC/POS)</div>
+                  <div class="mode-desc">Recomendado para impresoras USB / Bluetooth / Red instaladas en Windows. Corte automático y código de barras ultrarrápido.</div>
+                </label>
+                <label class="mode-card">
+                  <input type="radio" name="printerMode" value="windows-gdi" />
+                  <div class="mode-title">Windows Universal (Gráfico / PDF)</div>
+                  <div class="mode-desc">Dibuja el ticket usando el driver de Windows. Ideal si tu impresora no acepta RAW o para probar con "Microsoft Print to PDF".</div>
+                </label>
+                <label class="mode-card">
+                  <input type="radio" name="printerMode" value="network" />
+                  <div class="mode-title">Impresora de Red (IP / 9100)</div>
+                  <div class="mode-desc">Envía ESC/POS directo por cable Ethernet o WiFi sin instalar drivers.</div>
+                </label>
+                <label class="mode-card">
+                  <input type="radio" name="printerMode" value="simulation" />
+                  <div class="mode-title">Modo Simulación (Sin papel)</div>
+                  <div class="mode-desc">Muestra el ticket en pantalla sin enviar nada a la impresora. Perfecto para preparar el directo.</div>
+                </label>
+              </div>
+            </div>
+
+            <div id="windowsPrinterFields" class="form-group">
+              <label for="printerNameSelect">Impresora instalada en Windows</label>
+              <div class="inline-row">
+                <select id="printerNameSelect"></select>
+                <button type="button" id="refreshPrintersBtn" class="btn btn-secondary">Detectar impresoras</button>
+              </div>
+            </div>
+
+            <div id="networkPrinterFields" class="form-row hidden">
+              <div class="form-group">
+                <label for="networkHost">IP de la impresora</label>
+                <input type="text" id="networkHost" placeholder="192.168.1.100" />
+              </div>
+              <div class="form-group">
+                <label for="networkPort">Puerto (TCP)</label>
+                <input type="number" id="networkPort" value="9100" />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label for="paperWidth">Ancho de papel</label>
+                <select id="paperWidth">
+                  <option value="80">80 mm (Estándar TPV grande)</option>
+                  <option value="58">58 mm (Mini térmica compacta)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="printCopies">Copias por pedido</label>
+                <input type="number" id="printCopies" min="1" max="5" value="1" />
+              </div>
+            </div>
+
+            <div class="switch-list">
+              <label class="switch-row">
+                <span>Cortar papel automáticamente al terminar (ESC/POS)</span>
+                <input type="checkbox" id="cutPaper" />
+              </label>
+              <label class="switch-row">
+                <span>Mostrar comentario original del cliente en el ticket</span>
+                <input type="checkbox" id="showComment" />
+              </label>
+              <label class="switch-row">
+                <span>Mostrar precio en el ticket (si el producto tiene precio)</span>
+                <input type="checkbox" id="showPrice" />
+              </label>
+              <label class="switch-row">
+                <span>Abrir cajón portamonedas al imprimir (ESC/POS)</span>
+                <input type="checkbox" id="openDrawer" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Store & Detection Card -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>Tienda y Detección de Comentarios</h2>
+                <p class="card-hint">Personaliza el encabezado del ticket y el filtro anti-duplicados.</p>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="storeName">Nombre de tu tienda (aparece arriba en el ticket)</label>
+              <input type="text" id="storeName" placeholder="MI TIENDA LIVE" />
+            </div>
+
+            <div class="form-group">
+              <label for="storeSubtitle">Subtítulo del ticket (opcional)</label>
+              <input type="text" id="storeSubtitle" placeholder="Pedido TikTok Live" />
+            </div>
+
+            <div class="form-group">
+              <label for="cooldownSeconds">Anti-duplicados por cliente y producto (segundos)</label>
+              <input type="number" id="cooldownSeconds" min="0" max="3600" value="60" />
+              <small class="field-help">Evita imprimir varios tickets si un mismo usuario repite "zapato negro 39" seguido. Pon 0 para desactivar.</small>
+            </div>
+
+            <div class="switch-list">
+              <label class="switch-row">
+                <span>Orden flexible de palabras ("39 zapato negro" = "zapato negro 39")</span>
+                <input type="checkbox" id="flexibleWordOrder" />
+              </label>
+              <label class="switch-row">
+                <span>Permitir pedir escribiendo el código exacto (ej. ZAP-NEG-39)</span>
+                <input type="checkbox" id="matchCodeDirectly" />
+              </label>
+              <label class="switch-row">
+                <span>Reproducir aviso sonoro al imprimirse un pedido</span>
+                <input type="checkbox" id="playSound" />
+              </label>
+              <label class="switch-row">
+                <span>Reconectar automáticamente si se corta la conexión al directo</span>
+                <input type="checkbox" id="autoReconnect" />
+              </label>
+            </div>
+
+            <div class="form-group advanced-box">
+              <label for="signApiKey">API Key de EulerStream (Opcional)</label>
+              <input type="password" id="signApiKey" placeholder="Déjalo vacío salvo si TikTok te limita las conexiones" />
+              <small class="field-help">Normalmente no hace falta. Si haces muchos directos largos seguidos y TikTok muestra límite de conexiones, puedes añadir una clave de eulerstream.com aquí.</small>
+            </div>
+
+            <div class="form-footer">
+              <button type="submit" class="btn btn-primary btn-lg">Guardar configuración</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Add/Edit Single Product -->
+  <div id="productModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="productModal"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="productModalTitle">Nuevo código imprimible</h3>
+        <button type="button" class="icon-btn" data-close-modal="productModal">&times;</button>
+      </div>
+      <form id="productForm" class="modal-body">
+        <input type="hidden" id="prodId" />
+        <div class="form-row">
+          <div class="form-group">
+            <label for="prodCode">Código a imprimir (y código de barras) *</label>
+            <input type="text" id="prodCode" placeholder="ZAP-NEG-39" required />
+          </div>
+          <div class="form-group">
+            <label for="prodPrice">Precio (opcional)</label>
+            <input type="text" id="prodPrice" placeholder="29.90 €" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="prodName">Nombre del producto *</label>
+            <input type="text" id="prodName" placeholder="Zapato Negro" required />
+          </div>
+          <div class="form-group">
+            <label for="prodVariant">Talla / Color / Modelo</label>
+            <input type="text" id="prodVariant" placeholder="Talla 39" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="prodKeywords">Palabras clave en comentarios (separadas por coma)</label>
+          <textarea id="prodKeywords" rows="3" placeholder="zapato negro 39, negro 39"></textarea>
+          <small class="field-help">No importa mayúsculas ni tildes. Si pones <code>zapato negro 39</code>, detectará comentarios como "¡quiero el zapato negro 39!".</small>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="prodStock">Stock disponible (vacío = ilimitado)</label>
+            <input type="number" id="prodStock" min="0" placeholder="Ilimitado" />
+          </div>
+          <div class="form-group align-bottom">
+            <label class="switch-row compact">
+              <span>Activo para imprimir</span>
+              <input type="checkbox" id="prodEnabled" checked />
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="productModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar código</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Bulk Variants Generator -->
+  <div id="bulkModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" data-close-modal="bulkModal"></div>
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Crear varias tallas o variantes de golpe</h3>
+        <button type="button" class="icon-btn" data-close-modal="bulkModal">&times;</button>
+      </div>
+      <form id="bulkForm" class="modal-body">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="bulkBaseCode">Código base *</label>
+            <input type="text" id="bulkBaseCode" placeholder="ZAP-NEG" required />
+          </div>
+          <div class="form-group">
+            <label for="bulkPrice">Precio (opcional)</label>
+            <input type="text" id="bulkPrice" placeholder="29.90 €" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="bulkName">Nombre del producto *</label>
+          <input type="text" id="bulkName" placeholder="Zapato Negro" required />
+        </div>
+        <div class="form-group">
+          <label for="bulkVariants">Tallas o variantes (separadas por coma) *</label>
+          <input type="text" id="bulkVariants" placeholder="36, 37, 38, 39, 40, 41" required />
+          <small class="field-help">Creará automáticamente <code>ZAP-NEG-36</code>, <code>ZAP-NEG-37</code>... con palabras clave <code>zapato negro 36</code>, etc.</small>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="bulkExtraKeywords">Alias adicionales (opcional, ej. "negro, zapatilla negra")</label>
+            <input type="text" id="bulkExtraKeywords" placeholder="negro" />
+          </div>
+          <div class="form-group">
+            <label for="bulkStock">Stock por talla (vacío = ilimitado)</label>
+            <input type="number" id="bulkStock" min="0" placeholder="Ilimitado" />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="bulkModal">Cancelar</button>
+          <button type="submit" class="btn btn-accent">Generar códigos</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Hidden CSV File Input -->
+  <input type="file" id="csvFileInput" accept=".csv,.txt" class="hidden" />
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
