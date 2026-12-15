@@ -1,0 +1,15 @@
+{
+  "name": "tikprint-live",
+  "version": "1.0.0",
+  "description": "Aplicación de impresión térmica automática (58mm/80mm) para comentarios de TikTok Live",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node tests/run-tests.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "tiktok-live-connector": "^2.1.0",
+    "ws": "^8.18.0"
+  }
+}
